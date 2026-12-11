@@ -27,13 +27,9 @@ pipeline {
             steps {
                 script {
                     if (env.BRANCH_NAME == 'main') {
-                        env.DOCKER_IMAGE = 'nodemain:v1.0'
-                        env.CONTAINER_NAME = 'nodemain'
-                        env.HOST_PORT = '3000'
+                        env.DOCKER_IMAGE = 'jouk2310/nodemain:v1.0'
                     } else {
-                        env.DOCKER_IMAGE = 'nodedev:v1.0'
-                        env.CONTAINER_NAME = 'nodedev'
-                        env.HOST_PORT = '3001'
+                        env.DOCKER_IMAGE = 'jouk2310/nodedev:v1.0'
                     }
 
                     sh 'docker build -t "$DOCKER_IMAGE" .'
@@ -41,7 +37,7 @@ pipeline {
             }
         }
 
-        stage('Deploy') {
+        stage('Docker push') {
             when {
                 anyOf {
                     branch 'main'
@@ -49,12 +45,35 @@ pipeline {
                 }
             }
             steps {
-                sh '''
-                    if docker ps -a --format '{{.Names}}' | grep -Fxq "$CONTAINER_NAME"; then
-                        docker rm -f "$CONTAINER_NAME"
-                    fi
-                    docker run -d --name "$CONTAINER_NAME" -p "$HOST_PORT:3000" "$DOCKER_IMAGE"
-                '''
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-creds',
+                    usernameVariable: 'DOCKERHUB_USER',
+                    passwordVariable: 'DOCKERHUB_TOKEN'
+                )]) {
+                    sh '''
+                        printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USER" --password-stdin
+                        docker push "$DOCKER_IMAGE"
+                        docker logout
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy to main') {
+            when {
+                branch 'main'
+            }
+            steps {
+                build job: 'Deploy_to_main', wait: true, propagate: true
+            }
+        }
+
+        stage('Deploy to dev') {
+            when {
+                branch 'dev'
+            }
+            steps {
+                build job: 'Deploy_to_dev', wait: true, propagate: true
             }
         }
     }
