@@ -3,18 +3,26 @@
 pipeline {
     agent any
 
-    tools {
-        nodejs 'Node'
-    }
-
     stages {
         stage('Build') {
+            agent {
+                docker {
+                    image 'node:7.8.0'
+                    reuseNode true
+                }
+            }
             steps {
                 sh 'npm install'
             }
         }
 
         stage('Test') {
+            agent {
+                docker {
+                    image 'node:7.8.0'
+                    reuseNode true
+                }
+            }
             steps {
                 sh 'npm test'
             }
@@ -70,7 +78,8 @@ pipeline {
                     credentialsId: 'docker-credentials',
                     usernameVariable: 'DOCKERHUB_USER',
                     passwordVariable: 'DOCKERHUB_TOKEN'
-                )]) {
+                )]) 
+                {
                     sh '''
                         printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USER" --password-stdin
                         docker push "$DOCKER_IMAGE"
@@ -86,7 +95,7 @@ pipeline {
             }
             steps {
                 build job: 'Deploy_to_main', wait: true, propagate: true
-                DeployToMain(anyparam: 'anyvalue')
+                DeployToMain(anyparam: 'main')
             }
         }
 
