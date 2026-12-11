@@ -54,7 +54,7 @@ pipeline {
                 }
             }
             steps {
-                sh 'trivy image --exit-code 0 --severity HIGH,MEDIUM,LOW --no-progress "$DOCKER_IMAGE"'
+                sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --exit-code 0 --severity HIGH,MEDIUM,LOW --no-progress "$DOCKER_IMAGE"'
             }
         }
 
