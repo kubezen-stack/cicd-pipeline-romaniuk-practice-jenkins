@@ -1,9 +1,12 @@
+@Library('JenkinsTesLib@main') _
+
 pipeline {
     agent any
 
     tools {
         nodejs 'Node'
     }
+
     stages {
         stage('Build') {
             steps {
@@ -14,6 +17,12 @@ pipeline {
         stage('Test') {
             steps {
                 sh 'npm test'
+            }
+        }
+
+        stage('Lint Dockerfile') {
+            steps {
+                sh 'docker run --rm -i hadolint/hadolint < Dockerfile'
             }
         }
 
@@ -34,6 +43,18 @@ pipeline {
 
                     sh 'docker build -t "$DOCKER_IMAGE" .'
                 }
+            }
+        }
+
+        stage('Scan Docker Image for Vulnerabilities') {
+            when {
+                anyOf {
+                    branch 'main'
+                    branch 'dev'
+                }
+            }
+            steps {
+                sh 'trivy image --exit-code 0 --severity HIGH,MEDIUM,LOW --no-progress "$DOCKER_IMAGE"'
             }
         }
 
@@ -65,6 +86,7 @@ pipeline {
             }
             steps {
                 build job: 'Deploy_to_main', wait: true, propagate: true
+                DeployToMain(anyparam: 'anyvalue')
             }
         }
 
